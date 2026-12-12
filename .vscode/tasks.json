@@ -1,0 +1,37 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "CK2: Sync and preflight",
+      "type": "process",
+      "command": "/bin/bash",
+      "args": [
+        "-c",
+        "git pull --ff-only && /bin/bash scripts/macos-preflight.sh \"$1\"",
+        "ck2",
+        "${input:ck2Binary}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "ck2Binary",
+      "type": "promptString",
+      "description": "CK2 executable absolute path (empty = default Steam path)",
+      "default": ""
+    }
+  ]
+}
