@@ -22,19 +22,30 @@ else
 fi
 probe git ls-remote https://github.com/PoXiao-zero/eu4dll_mac.git HEAD
 game="${1:-${CK2_BINARY:-$HOME/Library/Application Support/Steam/steamapps/common/Crusader Kings II/ck2.app/Contents/MacOS/ck2}}"
+if [ -d "$game" ]; then
+  for candidate in "$game/Crusader Kings II/ck2.app/Contents/MacOS/ck2" "$game/ck2.app/Contents/MacOS/ck2" "$game/Contents/MacOS/ck2" "$game/ck2"; do
+    if [ -f "$candidate" ]; then game="$candidate"; break; fi
+  done
+fi
 if [ -f "$game" ]; then
   echo '--- P1 game binary'
   probe file "$game"
   probe shasum -a 256 "$game"
   probe otool -hv "$game"
   probe otool -L "$game"
-  probe codesign -dv --verbose=2 "$game"
+  echo '--- code signature (informational)'
+  codesign -dv --verbose=2 "$game" 2>&1 || true
+  echo '--- Mach-O segments'
+  otool -l "$game" | awk '/cmd LC_SEGMENT_64/{show=1;next} show && /segname|vmaddr|vmsize|fileoff|filesize/{print} show && /nsects/{show=0}'
+  echo '--- symbol sample (first 60 defined symbols)'
+  nm -U "$game" 2>&1 | head -n 60
   echo '--- bundle version (not necessarily game version)'
   probe /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$(dirname "$game")/../Info.plist"
 else
   echo '[WARN] CK2 binary not found; supply absolute binary path in VS Code task prompt'
   fail=1
 fi
+probe /bin/bash scripts/macos-smoke.sh
 echo 'P0 full branch/source audit: PENDING'
 echo 'P1 game version/ABI validation: PENDING'
 echo "Probe warning flag: $fail"
