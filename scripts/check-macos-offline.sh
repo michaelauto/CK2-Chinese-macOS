@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 build=$(mktemp -d "${TMPDIR:-/tmp}/ck2-audit.XXXXXX")
 trap 'rm -rf "$build"' EXIT
 python3 scripts/test_macos_mod_audit.py
+python3 -B scripts/test_macos_baseline.py
 cmake -S macos/audit -B "$build" -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_OSX_ARCHITECTURES='arm64;x86_64'
 cmake --build "$build"

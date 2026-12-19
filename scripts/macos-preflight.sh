@@ -33,6 +33,7 @@ fi
 if [ -f "$game" ]; then
   echo '--- P1 game binary'
   probe file "$game"
+  probe python3 scripts/macos_baseline.py "$game"
   probe shasum -a 256 "$game"
   probe otool -hv "$game"
   probe otool -L "$game"
@@ -51,7 +52,7 @@ else
 fi
 probe /bin/bash scripts/macos-smoke.sh
 echo 'P0 full branch/source audit: PENDING'
-echo 'P1 game version/ABI validation: PENDING'
+echo 'P1 runtime ABI and game probe validation: PENDING'
 echo "Probe warning flag: $fail"
 echo '=== CK2 P0/P1 REPORT END ==='
 exit "$fail"

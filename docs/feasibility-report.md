@@ -43,3 +43,9 @@ bash scripts/check-macos-offline.sh "$HOME/Documents/Paradox Interactive/Crusade
 实测 Python 6 项通过；C++ 解码、边界、字体、宽度截断 4 组在 arm64 和 x86_64 均通过。两架构分别对照 Python：91 个 CSV 逐文件基本汉字频次一致（1351801 次），6 份单页文本字体逐 ID 的 xadvance 一致（43782 条，跨字号不去重）。复核游戏可执行文件 SHA256 与基线相同。
 
 **离线对照通过，游戏内兼容性尚未通过验收。** 两种实现共享协议假设，不证明译文语义正确。宽度测试只计算不拆分字符的前缀，遇到硬换行停止，不模拟字距、控制标记或完整自动排版。尚未验证真实游戏加载、回滚或中文显示。
+
+## 安装基线复核
+21:54 的 setup.log 初始化头明确记录 Version: 3.3.5.1 (SOHY)。本次只读预检与本机 x86_64、AppID 203770、BuildID 7399341、前述 SHA256 全部匹配。日志为历史记录，不能证明本次启动或 dylib 加载。
+
+单独复测：python3 scripts/macos_baseline.py "$CK2_BINARY"；可用 --log 指定 setup.log。0 表示与记录相符，1 表示字段缺失、重复或值不匹配，2 表示无法取得证据。传入空日志实测返回 1。macos-preflight.sh 将非零状态计入警告，其他只读诊断继续执行。
+新增 4 项基线测试，与原 6 项 Python、双架构 4 组 C++、主包对照和独立探针复测均通过。未对真实游戏进程执行加载测试。
