@@ -45,3 +45,7 @@ fb76b65 相比 ec40303 只改了 Plugin64/decorative_letter.cpp、word_order.cpp
 - 配置核对：去掉 # 注释后，主包 interface/fonts.gfx 有 51 项 fontname。31 项直接引用 zh-hans 系列，另 20 项使用原版存在的 crap.fnt，且各自的 fontname_gui_scaled 都能解析到中文字体别名。例如 Main_24 → vic_18 → zh-hans-16。interface/chatfonts.gfx 另外两项均指向 zh-hans-16。不能仅按别名数字推断字号。
 - 静态符号分类（非调用顺序）：CGraphics::GetFont、CBitmapFont::GetFontForCurrentGuiScale 涉及字体选择；GetWidthOfString、GetHeightOfString、GetRequiredSize 涉及测量；FillVertexBuffer、RenderToScreen、RenderToTexture、Render3d 涉及绘制。仅凭名称无法确认字节解码、索引范围、缩放阈值和实际路径。
 - 后续验收应分开记录默认与非默认缩放，比较 common（16）、ToolTip_Font（14）、Main_24（间接引用）三组的中英混排宽度、截断和缺字。地图需区分 tahoma_60（map）及 AnimatedMapText（14）。未运行带 MOD 的渲染测试。
+
+## CK2 与 EU4 偏移规则的配对检查
+用同一主包只读扫描 0x11、0x13，分别按 CK2 MainText 的 16 位运算和 EU4 strConvert 的逐字节修正计算，仅比较两边都在基本汉字区的 153223 次出现。对每套正文和地图字体，各有 54641 次仅 CK2 候选命中字形，0 次仅 EU4 命中；装饰字体分别为 56724 和 2 次。按出现次数计，不跨字体累加。结果支持保留 CK2 规则；字形存在不等于语义正确，未覆盖非汉字、实际显示或完整 EU4 解码器。
+复查：python3 scripts/test_macos_mod_audit.py；再执行上文主包扫描命令。ck_only、eu_only 表示仅该规则命中字形的出现次数。
