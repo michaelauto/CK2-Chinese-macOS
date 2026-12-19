@@ -1,6 +1,9 @@
 #!/bin/bash
 set -u
 cd "$(dirname "$0")/.." || exit 1
+report=$(mktemp -d "${TMPDIR:-/tmp}/ck2-report.XXXXXX") || exit 1
+echo "Report directory: $report"
+exec > >(tee "$report/preflight.log") 2>&1
 echo '=== CK2 P0/P1 REPORT BEGIN ==='
 date -u
 git rev-parse HEAD
@@ -39,6 +42,7 @@ if [ -f "$game" ]; then
   otool -l "$game" | awk '/cmd LC_SEGMENT_64/{show=1;next} show && /segname|vmaddr|vmsize|fileoff|filesize/{print} show && /nsects/{show=0}'
   echo '--- symbol sample (first 60 defined symbols)'
   nm -U "$game" 2>&1 | head -n 60
+  probe /bin/bash scripts/macos-symbols.sh "$game" "$report"
   echo '--- bundle version (not necessarily game version)'
   probe /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$(dirname "$game")/../Info.plist"
 else
