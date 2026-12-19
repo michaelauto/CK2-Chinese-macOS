@@ -39,3 +39,9 @@ fb76b65 相比 ec40303 只改了 Plugin64/decorative_letter.cpp、word_order.cpp
 ## 字体索引静态交叉检查
 同一命令现检查同名 DDS 头中的宽高及 FNT 第 0 页非空字形矩形边界。91 个 CSV 共 4145 个不同基本汉字候选。14、16、18、24 号与地图字体各覆盖 4136 个，缺同一组 9 个（亶卲嚩墯婼巿榸毾跢），合计出现 12 次。装饰字体覆盖 4084 个，缺 61 个，对应 504 次。独立提取原始 char id 数量复核，缺项并非矩形边界过滤造成。
 按全量 CSV 分别对照每套字体，不代表对应界面会显示所有字符。仅支持优先尝试复用本地资源，未验证纹理像素、实际选用字体、非基本汉字、运行时渲染或再分发许可。
+
+## Mac 字体加载与文本处理：证据分级
+- 已观察：21:49 崩溃报告主线程栈包含 CK2 初始化、CPersistent::Read、CBitmapFont::InitPostRead、ParseFontFile、CReader::ReadSimpleStatement、CTextLexer::GetTok。这说明初始化期间执行了字体解析，不说明解析了哪个文件或崩溃由字体引起。
+- 配置核对：去掉 # 注释后，主包 interface/fonts.gfx 有 51 项 fontname。31 项直接引用 zh-hans 系列，另 20 项使用原版存在的 crap.fnt，且各自的 fontname_gui_scaled 都能解析到中文字体别名。例如 Main_24 → vic_18 → zh-hans-16。interface/chatfonts.gfx 另外两项均指向 zh-hans-16。不能仅按别名数字推断字号。
+- 静态符号分类（非调用顺序）：CGraphics::GetFont、CBitmapFont::GetFontForCurrentGuiScale 涉及字体选择；GetWidthOfString、GetHeightOfString、GetRequiredSize 涉及测量；FillVertexBuffer、RenderToScreen、RenderToTexture、Render3d 涉及绘制。仅凭名称无法确认字节解码、索引范围、缩放阈值和实际路径。
+- 后续验收应分开记录默认与非默认缩放，比较 common（16）、ToolTip_Font（14）、Main_24（间接引用）三组的中英混排宽度、截断和缺字。地图需区分 tahoma_60（map）及 AnimatedMapText（14）。未运行带 MOD 的渲染测试。
