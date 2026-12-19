@@ -9,3 +9,22 @@
 
 ## 待核实
 预检仅列直接 Fork，不代表分支审计完成。仍需核对各分支和 EU4 Mac 的源码与许可证，逐项审计字体、换行、地图、输入和存档等模块及其调用约束。尚无 Mac 功能兼容结论。
+
+## 2026-12-19 分支快照与复用评估
+按预检直接 Fork 清单排除 michaelauto 后，用 gh api --paginate 查询 30 个仓库的 branches，均取得结果。见 fork-branches.tsv：100 条分支记录，43 个不同提交。ancestor 表示分支顶端已在 git rev-list 1751fdf 中（含自身），共 77 条；其余 23 条 pending 仅指未在该历史中，不能据此认定均有独立改动。尚未逐一比较差异或检查二级 Fork、PR、issue。
+
+### [AosakiReiya 的同名版本分支](https://github.com/AosakiReiya/CK2dll/tree/fb76b6569fcc8b8f39666cde7abe04cb4cd00837)
+feat/3.3.5.1-x64 的 README 仅支持 Windows Steam，Plugin64/main_text_asm.asm 中四个标记及偏移与本地 CK2 主文本路径一致。分支名不足以证明该版本实测通过。未见独立 LICENSE 文件，授权范围待确认，不复制实现。
+
+### [EU4 Mac 参考快照](https://github.com/PoXiao-zero/eu4dll_mac/tree/2d8bf60a7036630e8fab1e622d26e7f7bbe9948d)
+根 LICENSE 为 MIT（2026 PoXiao-zero）。readme.md 描述 GOG EU4 1.37.5，附截图，未独立运行。
+
+|领域|EU4 源码|CK2 评估|
+|---|---|---|
+|构建与入口|CMakeLists.txt、library.cpp|可参考 C++17、x86_64 共享库组织；版本检查须重写|
+|编码|src/global.h、src/strConvert.cpp|不可照搬：低字节修正为 14 而非 15，SHIFT_4 为 0x8F2 而非 0x8F1。例：11 50 4E 对应 CK2 U+4E41、EU4 U+4E42|
+|正文、换行、按钮、地图|src/mainText.cpp、textLayout.cpp、tooltipAndButtonText.cpp、mapText.cpp|仅参考模块划分，未验证字体结构和布局|
+|输入、存档、姓名|src/input.cpp、saveFileName.cpp、localization.cpp|需分别验证；README 明示未实现姓名反转|
+|平台与安装|src/memoryHelper.cpp、install.sh|不直接复用；脚本包含应用重签名，与默认不修改正式游戏的要求不符|
+
+本轮只读取源码，未执行外部构建或安装脚本。下一步优先核对 pending 分支及实际汉化资源的编码，不能据此排除已有 Mac 移植。
