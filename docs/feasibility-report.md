@@ -49,3 +49,10 @@ bash scripts/check-macos-offline.sh "$HOME/Documents/Paradox Interactive/Crusade
 
 单独复测：python3 scripts/macos_baseline.py "$CK2_BINARY"；可用 --log 指定 setup.log。0 表示与记录相符，1 表示字段缺失、重复或值不匹配，2 表示无法取得证据。传入空日志实测返回 1。macos-preflight.sh 将非零状态计入警告，其他只读诊断继续执行。
 新增 4 项基线测试，与原 6 项 Python、双架构 4 组 C++、主包对照和独立探针复测均通过。未对真实游戏进程执行加载测试。
+
+## 2026-12-19 22:12:52 实机诊断库加载
+基线 c220c4c，Steam 已运行，启动前无 ck2 进程。使用 Apple Clang 将 macos/probe/probe.cpp 构建为临时 x86_64 动态库，从 Steam 游戏安装目录直接启动 ck2.app 内的可执行文件，仅为该次启动设置诊断库。未从 Steam 界面点击启动，不排除 CK2 自带启动器。
+
+- 启动进程 PID 65349，与诊断库构造函数输出 CK2_PROBE_LOADED pid=65349 一致。约 23 秒时 ps 核对可执行文件，lsof 核对同一 PID 映射了临时库。
+- 新 system.log 到达 Done creating device。error.log 同时记录分辨率调整和 Missing Version，不能据此判定存档损坏。启动后复核可执行文件 SHA256 与基线相同。
+- 本结果只证明直接启动时真实 ck2 进程加载了诊断库，不证明已进入主菜单、后续进程继承、中文渲染或可恢复 Hook。探针仅向标准错误输出 PID。
