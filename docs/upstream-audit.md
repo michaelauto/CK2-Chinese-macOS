@@ -28,3 +28,10 @@ feat/3.3.5.1-x64 的 README 仅支持 Windows Steam，Plugin64/main_text_asm.asm
 |平台与安装|src/memoryHelper.cpp、install.sh|不直接复用；脚本包含应用重签名，与默认不修改正式游戏的要求不符|
 
 本轮只读取源码，未执行外部构建或安装脚本。下一步优先核对 pending 分支及实际汉化资源的编码，不能据此排除已有 Mac 移植。
+
+## 续查：分支历史和本地资源
+fork-branches.tsv 的 pending 为首次分类。23 条记录去重为 16 个提交，均已取得历史，见 fork-comparison.tsv（按 SHA 关联；提交数有重叠，不可累加）。逐个检查顶层目录均见 VS 方案与 Plugin64；在 Plugin、Plugin64、d3d9 中搜索 Darwin、Mach-O、dylib、__APPLE__、macOS、mprotect、CMake 未命中。此范围内未发现原生 Mac 实现，不等同于完整人工审计。
+
+fb76b65 相比 ec40303 只改了 Plugin64/decorative_letter.cpp、word_order.cpp 和 d3d9 的工程、入口。其父提交合并的是 3.3.4 更新；分支名称不能作为 3.3.5.1 全功能兼容证据。
+
+执行 python3 scripts/macos-mod-audit.py "$HOME/Documents/Paradox Interactive/Crusader Kings II/mod/ck2_chinese.zip"。只读扫描 91 个 localisation CSV，另计 6 个 .fnt。按 MainText 规则跳过载荷，四种标记依次为 1164495、145393、152125、10914 次。共 1472927 个候选序列，其中 1351801 个（91.78%）落在 U+4E00–U+9FFF，未见文件末尾截断。该统计包含注释等非显示内容，不验证跨行错误、逐字正确性、字形覆盖或渲染。未纳入附加包，未复制资源。后续应核对样本文本与字体索引。
