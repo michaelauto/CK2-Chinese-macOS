@@ -15,3 +15,18 @@
 用户确认启动器未勾选任何 MOD，可以进入游戏。settings.txt 未见 last_mods，setup.log 已记录 Scripted Effects Loaded。单次成功不能确定此前崩溃原因。
 
 用户确认无模组重复启动及退出正常，每次启动出现 macOS 按键接收权限提示。未更改系统权限。
+
+## 界面缩放：配置证据与待验证项
+本机 settings.txt 保存 gui_scale=1.500000、gui_scale_font_replacement=1.010000。当前值高于配置阈值，但无法单凭配置证明运行时选择。未修改设置。
+
+主包 interface/fonts.gfx 去除注释后有 51 项，其中 35 项声明 fontname_gui_scaled（20 项基础值为 crap，另外 15 项已有中文基础字体），缩放目标均解析到 zh-hans-16。31 项直接引用与 35 项缩放配置存在交集，不能相加。
+
+|别名|基础值|缩放替代目标|
+|---|---|---|
+|ToolTip_Font|zh-hans-14|vic_18 → zh-hans-16|
+|common|zh-hans-16|vic_18 → zh-hans-16|
+|Main_24|crap|vic_18 → zh-hans-16|
+|AnimatedMapText|zh-hans-14|无显式替代|
+|tahoma_60|zh-hans-map|无显式替代|
+
+后续在可恢复的测试环境对比 1.0 与 1.5，保持分辨率、文本和窗口模式一致。优先验证 ToolTip_Font，用 common 作对照；截图只能反映外观，确认具体字体还需要实际选用记录。尚未执行缩放切换或汉化渲染测试。
