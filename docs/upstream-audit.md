@@ -49,3 +49,20 @@ fb76b65 相比 ec40303 只改了 Plugin64/decorative_letter.cpp、word_order.cpp
 ## CK2 与 EU4 偏移规则的配对检查
 用同一主包只读扫描 0x11、0x13，分别按 CK2 MainText 的 16 位运算和 EU4 strConvert 的逐字节修正计算，仅比较两边都在基本汉字区的 153223 次出现。对每套正文和地图字体，各有 54641 次仅 CK2 候选命中字形，0 次仅 EU4 命中；装饰字体分别为 56724 和 2 次。按出现次数计，不跨字体累加。结果支持保留 CK2 规则；字形存在不等于语义正确，未覆盖非汉字、实际显示或完整 EU4 解码器。
 复查：python3 scripts/test_macos_mod_audit.py；再执行上文主包扫描命令。ck_only、eu_only 表示仅该规则命中字形的出现次数。
+
+## Windows 初始化入口与移植依赖
+按 Plugin/dllmain.cpp 中 23 个入口逐文件检查 init，去除注释后统计 result |= 子调用，共 77 处。包含选项分支，既不是运行次数，也不是实际修改位置数。下表按建议验收顺序分组，不表示 Mac 调用关系。文件名相对 Plugin，省略 .cpp。
+
+|源码|子调用数（按列出顺序）|依赖与单独验收项|
+|---|---|---|
+|Font|4|字体缓冲区、初始化和容量。先确认大于 255 的字形索引能正确读取。|
+|MainText、MainTextLineBreak、TextOverflow|6、7、2|解码、宽度、绘制需使用相同字符边界；验证窄框换行与省略号不拆分三字节序列。入口 TextOerflow 对应 TextOverflow。|
+|ButtonAndTooltip|6|独立于正文验收按钮居中、提示框换行与缩放。|
+|DecorativeLetterDialog、DecorativeLetterEndDialog、DecorativeLetterInheritDialog|2、4、4|分别验证普通、结束、继承对话框的首字符和缺字回退。|
+|mapView、MapJustify、MapAdj、MapAdj2、MapAdj3|3、3、5、1、2|地图绘制、对齐及调整分开检查。MapAdj3 涉及大写转换仅为上游注释推测。|
+|IME、Input|7、2|Windows SDL 消息处理不可直接移植；分别测试组合输入、提交及退格。|
+|FileSave|5|区分文件名转换、枚举和读档标题；保留系统文件名校验，仅使用临时测试存档。|
+|NickNameFix、NoDynastyId、issue33、issue32、DateFormat|3、1、2、3、3|昵称、家族标识、效忠文本、姓名顺序、日期属语言规则，不应默认套用日文语序。|
+|Unk3、Unk5|1、1|业务语义未证实，不纳入首轮实现。|
+
+Plugin/version.cpp 默认 DATE_FORMAT=no、NICKNAME_FORMAT=disable，分别跳过 3 和 3 处子调用。NickNameFix 的 fixL_hook 与 FileSave 的 fileNameSaftySkip_hook 调用已注释，未计入。MainText 按版本选择字体布局，不能从 Windows 旧版推断 Mac 3.3.5.1。以上只核对初始化及依赖范围，不代表逐函数审计、ABI 核实或运行时验证完成。
