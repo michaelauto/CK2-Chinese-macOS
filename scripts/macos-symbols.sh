@@ -22,7 +22,7 @@ rm "$out/candidates.tmp"
 echo '--- T31 sections'
 awk '/^Section$/{s=1;next} s && /sectname|segname|addr |size |offset /{print} s && /flags /{s=0}' "$out/load-commands.txt"
 echo '--- T32 Steam manifest'
-manifest="$(dirname "$game")/../../../../appmanifest_203770.acf"
+manifest="$(dirname "$game")/../../../../../appmanifest_203770.acf"
 if [ -f "$manifest" ]; then
   grep -Ei '"(appid|name|buildid|installdir)"' "$manifest" || true
 else
