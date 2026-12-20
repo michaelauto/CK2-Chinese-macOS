@@ -3,7 +3,8 @@
 set -eu
 cd "$(dirname "$0")"
 args=(--chinese --game)
-if [[ ${1:-} == --no-sup ]]; then args+=(--no-sup); fi
+if [[ ${1:-} == --no-sup || ${2:-} == --no-sup ]]; then args+=(--no-sup); fi
+if [[ ${1:-} == --launcher || ${2:-} == --launcher ]]; then args+=(--launcher); fi
 if [[ -x ./CK2Chinese && -f ./CK2Chinese ]]; then
     runner=(./CK2Chinese)
 else

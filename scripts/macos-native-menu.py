@@ -9,6 +9,7 @@ import runpy
 import struct
 import subprocess
 import sys
+import time
 import zipfile
 
 GAME = Path.home() / 'Library/Application Support/Steam/steamapps/common/Crusader Kings II'
@@ -314,7 +315,18 @@ def check_mod_selection(profile):
     raise RuntimeError('请先在原版启动器中取消勾选全部 MOD，再退出游戏')
 
 
-def main(run, mod=False, event=False, full=False, chinese=False, no_sup=False):
+def clear_stale_previews(profile):
+    # The launcher shows every entry in last_mods; drop previews from earlier
+    # runs whose temporary directories no longer exist.
+    path = profile / 'settings.txt'
+    data = path.read_bytes()
+    token = re.compile(rb'"mod/ck2_zh_preview_[a-z0-9_]{8}\.mod"\s*')
+    cleaned = token.sub(b'', data)
+    if cleaned != data:
+        path.write_bytes(cleaned)
+
+
+def main(run, mod=False, event=False, full=False, chinese=False, no_sup=False, launcher=False, extra_mods=()):
     full = full or chinese
     mod = mod or full
     archive = USER / 'mod/ck2_chinese.zip'
@@ -342,7 +354,10 @@ def main(run, mod=False, event=False, full=False, chinese=False, no_sup=False):
         if run:
             if subprocess.run(['pgrep','-x','ck2'], stdout=subprocess.DEVNULL).returncode != 1:
                 raise RuntimeError('CK2 running or process list unavailable')
-            check_mod_selection(USER)
+            if not launcher:
+                check_mod_selection(USER)
+            else:
+                clear_stale_previews(USER)
             subprocess.run(['cp','-cR',str(GAME),str(root)], check=True)
             if any((root / p).resolve() != root.resolve() / p for p in [*originals,'gfx/fonts']):
                 raise ValueError('unexpected symlink')
@@ -396,8 +411,10 @@ def main(run, mod=False, event=False, full=False, chinese=False, no_sup=False):
                 print('Full bank preflight passed',flush=True)
             else:
                 descriptor = stage_mod(profile, stack, event=event)
-            if chinese:
+            if chinese and not launcher:
                 args.append('-skiplauncher')
+            for path in extra_mods:
+                args.append('-mod=' + str(path))
             args.append('-mod=' + str(descriptor))
             print('Temporary MOD:', descriptor, flush=True)
         elif not run:
@@ -414,18 +431,30 @@ def main(run, mod=False, event=False, full=False, chinese=False, no_sup=False):
                                   env=env, stderr=subprocess.PIPE if full else subprocess.DEVNULL) as proc:
                 print('Native CK2 PID', proc.pid, flush=True)
                 if full:
+                    debug = 'CK2_ZH_DEBUG' in os.environ
                     for line in proc.stderr:
                         if chinese and line.startswith(b'CK2_ZH end '):
                             rendered = bool(re.search(rb'\bglyphs=[1-9]\d*\b',line))
                             restored = b'restored=1' in line
-                        if line.startswith((b'CK2_ZH ',b'CK2_BANK ',b'CK2_PROBE_',b'CK2_PREVIEW ')):
+                        if debug or line.startswith((b'CK2_ZH ',b'CK2_BANK ',b'CK2_PROBE_',b'CK2_PREVIEW ')):
                             print(line.decode(errors='replace').strip(),flush=True)
                 status = proc.wait()
                 print('CK2 exit:', status)
+            if launcher:
+                marker = str(root).encode()
+                while marker in subprocess.run(['ps','-ax','-o','command='],
+                                               capture_output=True, check=True).stdout:
+                    time.sleep(2)
             if mod:
                 log = profile / 'logs/system.log'
                 selected = log.exists() and str(descriptor).encode() in log.read_bytes()
                 print('MOD argument in system.log:', selected)
+                if launcher:
+                    picked = str(descriptor).encode() in (profile / 'settings.txt').read_bytes()
+                    print('Preview MOD selected in launcher:', picked)
+                    if not picked:
+                        print('启动器未勾选中文预览 MOD，本次未加载中文', flush=True)
+                    selected = picked
                 if chinese:
                     errors = profile / 'logs/error.log'
                     bad_tags = errors.read_bytes().count(b'TEXT ERROR: The tag for $') if errors.exists() else 0
@@ -453,6 +482,8 @@ if __name__ == '__main__':
     parser.add_argument('--chinese',action='store_true',help='adapt the full Chinese MOD using native glyph transport')
     parser.add_argument('--no-sup',action='store_true',help='omit ck2_chinese_sup.zip when using --chinese')
     parser.add_argument('--game',action='store_true')
+    parser.add_argument('--launcher',action='store_true',help='open the CK2 launcher so other MODs can be selected')
+    parser.add_argument('--with-mod',action='append',default=[],metavar='PATH',help='also load this MOD path with --chinese --game (repeatable)')
     opts = parser.parse_args()
     if opts.full and (opts.mod or opts.event):
         parser.error('--full is separate from UI and event previews')
@@ -460,4 +491,10 @@ if __name__ == '__main__':
         parser.error('--chinese cannot be combined with the static previews')
     if opts.no_sup and not opts.chinese:
         parser.error('--no-sup requires --chinese')
-    sys.exit(main(opts.game,opts.mod or opts.event,opts.event,opts.full,opts.chinese,opts.no_sup))
+    if opts.launcher and not opts.game:
+        parser.error('--launcher requires --game')
+    if opts.with_mod and (not opts.chinese or not opts.game):
+        parser.error('--with-mod requires --chinese --game')
+    if opts.with_mod and opts.launcher:
+        parser.error('--with-mod cannot be combined with --launcher')
+    sys.exit(main(opts.game,opts.mod or opts.event,opts.event,opts.full,opts.chinese,opts.no_sup,opts.launcher,opts.with_mod))

@@ -1,10 +1,66 @@
 """Offline tests for the Chinese MOD transport, independent of game files."""
+import tempfile
 import unittest
+import zipfile
+from pathlib import Path
 
-from ck2_chinese import BASE_CAPACITY, CAPACITY, TOKEN, alpha_block, bind_font_files, inventory, marker_font, token, transcode
+from ck2_chinese import BASE_CAPACITY, CAPACITY, TOKEN, alpha_block, append_blocks, bind_font_files, inventory, marker_font, merge_external_fonts, named_blocks, token, transcode
 from ck2_names import overlay
 from ck2_settings import index_font
 from ck2_wrap import BREAK, NEWLINE, Wrapping, break_after, can_break, fit_splash, restore_breaks
+
+
+class FontRegistryTests(unittest.TestCase):
+    def test_named_blocks_and_append(self):
+        data = (b'bitmapfonts = {\r\n\tbitmapfont = {\r\n\t\tname = "vic_18"\r\n'
+                b'\t\tcolorcodes = { W = { 255 255 255 } }\r\n\t}\r\n}\r\n')
+        self.assertEqual([name for name, _ in named_blocks(data, b'bitmapfont')], [b'vic_18'])
+        extra = b'bitmapfont = {\n\tname = "Foglighten_18"\n\tcolorcodes = { W = { 255 } }\n}'
+        merged = append_blocks(data, b'bitmapfonts', [(b'Foglighten_18', extra)])
+        expected = (b'bitmapfonts = {\r\n\tbitmapfont = {\r\n\t\tname = "vic_18"\r\n'
+                    b'\t\tcolorcodes = { W = { 255 255 255 } }\r\n\t}\r\n\r\n\t'
+                    + extra + b'\r\n}\r\n')
+        self.assertEqual(merged, expected)
+        self.assertEqual([name for name, _ in named_blocks(merged, b'bitmapfont')],
+                         [b'vic_18', b'Foglighten_18'])
+
+    def test_merge_external_fonts_union(self):
+        with tempfile.TemporaryDirectory() as temp:
+            temp = Path(temp)
+            root = temp / 'preview'
+            (root / 'interface').mkdir(parents=True)
+            (root / 'gfx/fonts').mkdir(parents=True)
+            registry = b'bitmapfonts = {\r\n\tbitmapfont = {\r\n\t\tname = "vic_18"\r\n\t}\r\n}\r\n'
+            (root / 'interface/fonts.gfx').write_bytes(registry)
+
+            mods = temp / 'mods'
+            mods.mkdir()
+            (temp / 'mod').mkdir(parents=True)
+            payload = zipfile.ZipFile(temp / 'mod/other.zip', 'w')
+            payload.writestr('interface/fonts.gfx',
+                             b'bitmapfonts = {\r\n\tbitmapfont = {\r\n\t\tname = "Foglighten_18"\r\n\t\t'
+                             b'fontname = "Foglighten_18"\r\n\t\tcolorcodes = { W = { 1 2 3 } }\r\n\t}\r\n'
+                             b'\tbitmapfont = {\r\n\t\tname = "vic_18"\r\n\t}\r\n}\r\n')
+            payload.writestr('gfx/fonts/Foglighten_18.fnt', b'fnt-data')
+            payload.writestr('gfx/fonts/Foglighten_18.tga', b'tga-data')
+            payload.close()
+            (mods / 'other.mod').write_text('name="Other"\narchive="mod/other.zip"\n')
+            (mods / 'ck2_zh_preview_x.mod').write_text('name="preview"\npath="mod/ck2_zh_preview_x"\n')
+
+            fonts, sprites, copied = merge_external_fonts(root, mods)
+            self.assertEqual(fonts, 1)
+            self.assertEqual(sprites, 0)
+            self.assertEqual(copied, 2)
+            merged = (root / 'interface/fonts.gfx').read_bytes()
+            self.assertEqual([name for name, _ in named_blocks(merged, b'bitmapfont')],
+                             [b'vic_18', b'Foglighten_18'])
+            self.assertEqual((root / 'gfx/fonts/Foglighten_18.fnt').read_bytes(), b'fnt-data')
+            self.assertEqual((root / 'gfx/fonts/Foglighten_18.tga').read_bytes(), b'tga-data')
+            # Idempotent: a second merge adds nothing.
+            self.assertEqual(merge_external_fonts(root, mods), (0, 0, 0))
+            # A mod without a descriptor target is skipped.
+            (mods / 'broken.mod').write_text('name="Broken"\n')
+            self.assertEqual(merge_external_fonts(root, mods), (0, 0, 0))
 
 
 class ChineseTransport(unittest.TestCase):

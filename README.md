@@ -21,6 +21,8 @@
 3. 在 [Releases](../../releases) 查找 `CK2-Chinese-macOS-arm64.zip`。解压后把整个 `CK2Chinese` 文件夹复制到 Steam 的 CK2 根目录（与 `ck2.app` 同级），不要拆分内部文件。若尚未发布新版，请按下方源码方式运行。
 4. 双击 `launcher.command`。游玩时保持终端打开。每次启动仍会转换汉化数据，正常退出后清理临时副本，不覆盖原版。若启动失败，请查看 `~/Library/Logs/CK2Chinese.log`。
 
+如需与其他 MOD 混用，在终端执行 `./launcher.command --launcher`：CK2 启动器会打开，中文预览 MOD（`CK2 Chinese Full Data Test`）已自动勾选，请保持勾选并勾选其他 MOD，再开始游戏。该模式尚在实机验证中，工具会在退出时检查预览 MOD 是否仍被选中。
+
 ### 从 Steam 启动（实验性，尚未实机验证）
 
 在 CK2 → 属性 → 通用 → 启动选项中填入以下一行，将 USERNAME 换成你的 Mac 用户目录名。保留双引号和 %command%：
@@ -46,10 +48,11 @@ bash scripts/build-macos-release.sh
 ## 验证与排错
 
 - 仅做离线转换和字形检查：`python3 -B scripts/macos-native-menu.py --chinese`。
-- 若补充包版本不匹配，或只想使用主包，在启动选项的 %command% 前插入 `--no-sup`（或在终端执行 `./launcher.command --no-sup`）。缺少补充包时自动使用主包。
+- 若补充包版本不匹配，或只想使用主包，在启动选项的 %command% 前插入 `--no-sup`（或在终端执行 `./launcher.command --no-sup`）。缺少补充包时自动使用主包。同理可插入 `--launcher` 打开启动器勾选其他 MOD。
 - 若报告 `unknown CK2 binary`，请核对游戏版本和安装位置，不要跳过校验。
 - 临时副本与原版共用设置和日志。建议新开非铁人测试局，先备份重要存档。工具不转换已有存档；旧档可能仍保留原名。含补充包的存档应保持相同的包和适配版本。
-- 尚不支持任意中文输入；未验证与其他 MOD 混用。最新中文间隔修正已通过离线回归，尚未实机复测。
+- 尚不支持任意中文输入。最新中文间隔修正已通过离线回归，尚未实机复测。
+- 与其他 MOD 混用时，工具会把已订阅 MOD 的字体定义并入本次中文预览包，避免启动器字体注册表冲突导致闪退（例如 Theatrum Orbis Terrarum 的提示框字体）。个别 MOD 若把自己的提示框绑定到非中文字体，提示框中文可能显示为缺字方框，但不影响游戏稳定性。
 
 详见[测试记录](docs/feasibility-report.md)。开发者可安装 CMake 后运行：
 
