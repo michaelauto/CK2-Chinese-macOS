@@ -311,13 +311,20 @@ def check_mod_selection(profile):
             paths = [profile / name.decode() for name in re.findall(token, match[1])]
             if all(not p.exists() and not p.with_suffix('').exists() for p in paths):
                 return
-    raise RuntimeError('verify no mods selected before testing')
+    raise RuntimeError('请先在原版启动器中取消勾选全部 MOD，再退出游戏')
 
 
 def main(run, mod=False, event=False, full=False, chinese=False, no_sup=False):
     full = full or chinese
     mod = mod or full
     archive = USER / 'mod/ck2_chinese.zip'
+    if chinese:
+        if not archive.is_file():
+            sys.exit(f'未找到中文主包：{archive}。请确认 Steam 已下载汉化 MOD，不要解压。')
+        if not (GAME / BIN).is_file():
+            sys.exit(f'默认 Steam 库中未找到 CK2：{GAME}')
+        if run and not (USER / 'settings.txt').is_file():
+            sys.exit('请先用 Steam 启动一次原版 CK2，选择英语并退出。')
     original = digest(archive) if full else None
     supplement = archive.with_name('ck2_chinese_sup.zip')
     sup_before = digest(supplement) if chinese and not no_sup and supplement.is_file() else None

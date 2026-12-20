@@ -1,6 +1,8 @@
 """Lossless transport for CK2 Chinese localisation through the 256-entry Mac font API."""
 import re
 import struct
+import shutil
+import sys
 import subprocess
 from pathlib import Path
 from collections import Counter
@@ -223,8 +225,7 @@ def adapt(root, bank, decode, hints, scripts=None):
     for key,limit in wrap.widths.items():
         print(f'{key.decode()}: {wrap.lines[key]} / {limit} px',flush=True)
     print(f'Chinese soft break opportunities: {wrap.soft}',flush=True)
-    subprocess.run(['clang++','-std=c++17','-O2','-framework','CoreText','-framework','CoreGraphics',
-                    '-framework','CoreFoundation',SOURCE/'fallback.cpp','-o',bank/'fallback'],check=True)
+    provide_native(bank)
     added = {}
     for i,name in enumerate(FACES):
         added[name] = supplement(bank,root/'gfx/fonts',name,ids)
@@ -244,17 +245,30 @@ def adapt(root, bank, decode, hints, scripts=None):
           f'{len(FACES)} fonts, 20 base and 35 scaled font bindings fixed',flush=True)
 
 
+def build_native(dest):
+    common = ['clang++','-std=c++17','-O2','-Wall','-Wextra']
+    subprocess.run(common + ['-framework','CoreText','-framework','CoreGraphics',
+                   '-framework','CoreFoundation',SOURCE/'fallback.cpp','-o',dest/'fallback'],check=True)
+    for arch in ('arm64','x86_64'):
+        subprocess.run(common + ['-arch',arch,SOURCE/'test.cpp','-o',dest/('check-'+arch)],check=True)
+    subprocess.run(common + ['-arch','x86_64','-dynamiclib','-fvisibility=hidden',
+                   '-framework','OpenGL',SOURCE/'render.cpp','-o',dest/'chinese.dylib'],check=True)
+
+
+def provide_native(bank):
+    if not getattr(sys, 'frozen', False):
+        build_native(bank)
+        return
+    native = Path(sys.executable).parent/'native'
+    for name in ('fallback','check-arm64','check-x86_64','chinese.dylib'):
+        shutil.copy(native/name,bank/name)
+
+
 def prepare_chinese(root, bank, decode, hints, scripts=None):
     import os
 
     adapt(root,bank,decode,hints,scripts)
     library = bank/'chinese.dylib'
     for arch in ('arm64','x86_64'):
-        binary = bank/('check-'+arch)
-        subprocess.run(['clang++','-std=c++17','-O2','-Wall','-Wextra','-arch',arch,
-                        SOURCE/'test.cpp','-o',binary],check=True)
-        subprocess.run([binary,bank,root/'gfx/fonts'],check=True)
-    subprocess.run(['clang++','-std=c++17','-O2','-Wall','-Wextra','-arch','x86_64',
-                    '-dynamiclib','-fvisibility=hidden','-framework','OpenGL',
-                    SOURCE/'render.cpp','-o',library],check=True)
+        subprocess.run([bank/('check-'+arch),bank,root/'gfx/fonts'],check=True)
     return dict(os.environ,CK2_ZH_BANK=str(bank),DYLD_INSERT_LIBRARIES=str(library))

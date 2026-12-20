@@ -5,32 +5,48 @@
 ## 运行条件
 
 - 已测试：Apple Silicon Mac、Rosetta 2、Steam 版 CK2 **3.3.5.1**。仅支持脚本已核对的游戏构建，游戏需位于默认 Steam 库。
-- 需要 Python 3.9 或更高版本、Xcode Command Line Tools（可运行 `xcode-select --install` 安装）和支持文件克隆的磁盘（如 APFS）。
-- 需自行准备游戏和中文 MOD。发布包不含游戏、汉化译文或字体资源。
+- 需要支持文件克隆的磁盘（如 APFS）。新格式预编译包自带 Python 和渲染组件，不需要玩家安装开发工具。源码和旧版包仍需 Python 3.9+ 和 Xcode Command Line Tools。
+- 游戏和中文 MOD 需自行准备，仓库不分发游戏、译文或字体。
 
-## 快速开始
+## 安装与启动
 
-1. 从 [Releases](../../releases) 下载以 `CK2-Chinese-macOS-` 开头的 ZIP 并解压。不要把工具放进游戏目录。
-2. 把下列 MOD 压缩包放到 `~/Documents/Paradox Interactive/Crusader Kings II/mod/`，**不解压**：
+1. 在 Steam 创意工坊订阅下表中的 MOD（如可用），等待下载完成。工具自动读取 `~/Documents/Paradox Interactive/Crusader Kings II/mod/` 下的文件。已有对应 ZIP 就不用重复下载或解压。若订阅不可用，可自行将兼容版本的 ZIP 放到该目录。
 
-   | 文件 | 用途 |
-   | --- | --- |
-   | `ck2_chinese.zip` | 必需，中文主包 |
-   | `ck2_chinese_sup.zip` | 可选，自动合并已核对版本的历史人物、家族和文化姓名等数据 |
+   | 创意工坊 MOD | 本地文件 | 用途 |
+   | --- | --- | --- |
+   | [Chinese Language Mod for 3.x](https://steamcommunity.com/sharedfiles/filedetails/?id=3059076992) | `ck2_chinese.zip` | 必需，中文主包 |
+   | [Chinese Language Supplementary Mod for 3.x](https://steamcommunity.com/sharedfiles/filedetails/?id=1596804028) | `ck2_chinese_sup.zip` | 可选，补充人物、家族和文化姓名等 |
 
-3. 启动 Steam，关闭 CK2，取消启动器中所有 MOD 的勾选，包括这两个包。游戏语言选英语，主包使用英文列显示中文。
-4. 在终端输入 `cd `（末尾留一个空格），将解压后的文件夹拖入终端并回车。然后执行：
+2. 先从 Steam 启动一次原版，语言选英语，**取消勾选全部 MOD**（包括上述两包），退出游戏，保持 Steam 运行。
+3. 在 [Releases](../../releases) 查找 `CK2-Chinese-macOS-arm64.zip`。解压后把整个 `CK2Chinese` 文件夹复制到 Steam 的 CK2 根目录（与 `ck2.app` 同级），不要拆分内部文件。若尚未发布新版，请按下方源码方式运行。
+4. 双击 `launcher.command`。游玩时保持终端打开。每次启动仍会转换汉化数据，正常退出后清理临时副本，不覆盖原版。若启动失败，请查看 `~/Library/Logs/CK2Chinese.log`。
 
-   ```bash
-   python3 -B scripts/macos-native-menu.py --chinese --game
-   ```
+### 从 Steam 启动（实验性，尚未实机验证）
 
-运行时会编译本地渲染组件、建立临时游戏副本和临时 MOD。**游玩时保持终端打开**，正常退出游戏后脚本会清理临时文件。每次游玩都使用上面的命令，直接从 Steam 启动不会加载此适配。
+在 CK2 → 属性 → 通用 → 启动选项中填入以下一行，将 USERNAME 换成你的 Mac 用户目录名。保留双引号和 %command%：
+
+```text
+"/Users/USERNAME/Library/Application Support/Steam/steamapps/common/Crusader Kings II/CK2Chinese/launcher.command" %command%
+```
+
+此方案依赖 Steam 在 macOS 上支持命令替换。脚本忽略 Steam 传入的原始命令，按已核对的路径启动临时游戏副本。若仍进入原版或启动失败，请清空启动选项，改用双击。卸载时清空启动选项并移除补丁文件夹即可。
+
+### 源码运行与打包
+
+在仓库根目录双击 `launcher.command`，或运行 `python3 -B scripts/macos-native-menu.py --chinese --game`。源码模式每次编译渲染组件。不要将源码仓库放入游戏目录。
+
+开发者在 Apple Silicon 上用独立的 arm64 Python 环境安装 PyInstaller 6 后运行：
+
+```bash
+bash scripts/build-macos-release.sh
+```
+
+脚本打印临时目录中的 ZIP 路径。发布前需自行处理发行签名、公证及实机验证。预编译包可在解压目录运行 `./CK2Chinese --chinese` 做离线检查。
 
 ## 验证与排错
 
 - 仅做离线转换和字形检查：`python3 -B scripts/macos-native-menu.py --chinese`。
-- 若补充包版本不匹配，或只想使用主包，在命令末尾加 `--no-sup`。缺少补充包时自动使用主包。
+- 若补充包版本不匹配，或只想使用主包，在启动选项的 %command% 前插入 `--no-sup`（或在终端执行 `./launcher.command --no-sup`）。缺少补充包时自动使用主包。
 - 若报告 `unknown CK2 binary`，请核对游戏版本和安装位置，不要跳过校验。
 - 临时副本与原版共用设置和日志。建议新开非铁人测试局，先备份重要存档。工具不转换已有存档；旧档可能仍保留原名。含补充包的存档应保持相同的包和适配版本。
 - 尚不支持任意中文输入；未验证与其他 MOD 混用。最新中文间隔修正已通过离线回归，尚未实机复测。
