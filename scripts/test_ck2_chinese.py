@@ -11,6 +11,26 @@ from ck2_wrap import BREAK, NEWLINE, Wrapping, break_after, can_break, fit_splas
 
 
 class FontRegistryTests(unittest.TestCase):
+    def test_map_space_is_layout_only(self):
+        from ck2_registry import prepare_map_font
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'interface').mkdir()
+            (root/'interface/fonts.gfx').write_bytes(b'fontname = "zh-hans-map"')
+            font = root/'gfx/fonts/zh-hans-realm.fnt'
+            font.parent.mkdir(parents=True)
+            data = (b'char id=32 x=4086 y=14 width=9 height=7 xoffset=-4 yoffset=68 xadvance=28 page=0\r\n'
+                    b'char id=129 x=80 y=432 width=8 height=8 xoffset=0 yoffset=0 xadvance=64 page=0\r\n')
+            (font.parent/'zh-hans-map.fnt').write_bytes(data)
+            (font.parent/'zh-hans-map.dds').write_bytes(b'packed Kai')
+            (font.parent/'zh-hans-24.dds').write_bytes(b'UI')
+            prepare_map_font(root)
+            self.assertEqual(font.with_suffix('.dds').read_bytes(),b'packed Kai')
+            self.assertEqual((font.parent/'zh-hans-24.dds').read_bytes(),b'UI')
+            self.assertEqual((font.parent/'zh-hans-map.fnt').read_bytes(),data)
+            prepare_map_font(root)
+            self.assertEqual(font.read_bytes(),data.replace(b'height=7',b'height=0'))
+
     def test_named_blocks_and_append(self):
         data = (b'bitmapfonts = {\r\n\tbitmapfont = {\r\n\t\tname = "vic_18"\r\n'
                 b'\t\tcolorcodes = { W = { 255 255 255 } }\r\n\t}\r\n}\r\n')
@@ -23,6 +43,27 @@ class FontRegistryTests(unittest.TestCase):
         self.assertEqual(merged, expected)
         self.assertEqual([name for name, _ in named_blocks(merged, b'bitmapfont')],
                          [b'vic_18', b'Foglighten_18'])
+
+    def test_theatrum_tooltip_uses_chinese_at_both_scales(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)/'preview'
+            mods = Path(tmp)/'mod'
+            mods.mkdir()
+            (root/'interface').mkdir(parents=True)
+            (root/'gfx/fonts').mkdir(parents=True)
+            registry = root/'interface/fonts.gfx'
+            registry.write_bytes(b'bitmapfonts = {\n}\n')
+            (mods/'tot.mod').write_text('archive="mod/tot.zip"')
+            alias = b'Foglighten_Tooltipfont_biggest'
+            with zipfile.ZipFile(mods/'tot.zip','w') as z:
+                z.writestr('interface/fonts.gfx',
+                           b'bitmapfonts = {\nbitmapfont = {\nname = "'+alias+b'"\r\n'
+                           b'fontname = "'+alias+b'"\r\nfontname_gui_scaled="other"\r\n'
+                           b'colorcodes = { G = { 0 159 3 } }\n}\n}')
+            merge_external_fonts(root,mods)
+            block = dict(named_blocks(registry.read_bytes(),b'bitmapfont'))[alias]
+            self.assertEqual(block.count(b'"zh-hans-16"'),2)
+            self.assertIn(b'G = { 0 159 3 }',block)
 
     def test_merge_external_fonts_union(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -1,0 +1,16 @@
+CK2 中文 macOS 分包版 v0.2.0（发布候选）
+
+适用：Apple Silicon、Rosetta 2、Python 3.9+、默认 Steam 目录的 CK2 3.3.5.1。
+这是独立方案，不需要本地转换版 CK2-Chinese-macOS-arm64.zip，也不读取旧汉化包。
+
+1. 解压运行补丁 CK2-Workshop-runtime.zip，保留整个 CK2Chinese 目录。
+2. 将 ck2zh_mac_core.zip（必需）与 ck2zh_mac_supplement.zip（可选，人物及家族等名称）放到：
+   ~/Documents/Paradox Interactive/Crusader Kings II/mod/
+   两个 MOD 不要解压、不要改名。更新时使用配套版本。
+3. 保持 Steam 运行，游戏语言选英语。首次使用先在原版启动器取消所有 MOD 并退出。
+4. 双击补丁中的 launcher.command。与其他 MOD 混用时在补丁目录运行 ./launcher.command --launcher，
+   保留 CK2 Chinese macOS 临时 MOD，不要再勾选其他汉化包。
+5. 日志：~/Library/Logs/CK2Chinese.log。仅主包模式：./launcher.command --no-sup。
+
+本版含高清地图楷书、深灰墨色和地图文字缩放。未做 Apple 发行签名及公证。
+此为本地 ZIP 配套版本，尚未通过 Steam 工坊订阅测试。第三方资源归原作者所有。

@@ -1,4 +1,4 @@
-# CK2 Chinese for macOS
+# CK2 Chinese for macOS v0.2.0
 
 《王国风云 II》（Crusader Kings II）Steam 版的非官方中文适配工具。它让 macOS 版游戏使用现有中文 MOD，支持界面、提示、事件、中文换行及补充包中的人物和家族名称。**不需要安装 Windows DLL。**
 
@@ -21,7 +21,7 @@
 3. 在 [Releases](../../releases) 查找 `CK2-Chinese-macOS-arm64.zip`。解压后把整个 `CK2Chinese` 文件夹复制到 Steam 的 CK2 根目录（与 `ck2.app` 同级），不要拆分内部文件。若尚未发布新版，请按下方源码方式运行。
 4. 双击 `launcher.command`。游玩时保持终端打开。每次启动仍会转换汉化数据，正常退出后清理临时副本，不覆盖原版。若启动失败，请查看 `~/Library/Logs/CK2Chinese.log`。
 
-如需与其他 MOD 混用，在终端执行 `./launcher.command --launcher`：CK2 启动器会打开，中文预览 MOD（`CK2 Chinese Full Data Test`）已自动勾选，请保持勾选，并按需勾选其他 MOD。已订阅的中文主包和补充包无需在启动器中勾选；工具会自动读取其文件并生成中文预览 MOD。该模式尚在实机验证中，工具会在退出时检查预览 MOD 是否仍被选中。
+如需与其他 MOD 混用，在终端执行 `./launcher.command --launcher`：CK2 启动器会打开，中文预览 MOD（`CK2 Chinese Full Data Test`）已自动勾选，请保持勾选，并按需勾选其他 MOD。已订阅的中文主包和补充包无需在启动器中勾选；工具会自动读取其文件并生成中文预览 MOD。该模式已在本机验证，其他 MOD 组合仍需测试，工具会在退出时检查预览 MOD 是否仍被选中。
 
 ### 从 Steam 启动（实验性，尚未实机验证）
 
@@ -51,8 +51,8 @@ bash scripts/build-macos-release.sh
 - 若补充包版本不匹配，或只想使用主包，在启动选项的 %command% 前插入 `--no-sup`（或在终端执行 `./launcher.command --no-sup`）。缺少补充包时自动使用主包。同理可插入 `--launcher` 打开启动器勾选其他 MOD。
 - 若报告 `unknown CK2 binary`，请核对游戏版本和安装位置，不要跳过校验。
 - 临时副本与原版共用设置和日志。建议新开非铁人测试局，先备份重要存档。工具不转换已有存档；旧档可能仍保留原名。含补充包的存档应保持相同的包和适配版本。
-- 尚不支持任意中文输入。最新中文间隔修正已通过离线回归，尚未实机复测。
-- 与其他 MOD 混用时，工具会把已订阅 MOD 的字体定义并入本次中文预览包，避免启动器字体注册表冲突导致闪退（例如 Theatrum Orbis Terrarum 的提示框字体）。个别 MOD 若把自己的提示框绑定到非中文字体，提示框中文可能显示为缺字方框，但不影响游戏稳定性。
+- 尚不支持任意中文输入。高清地图楷书及字距调整已通过本机游戏测试。
+- 与其他 MOD 混用时，工具会把已订阅 MOD 的字体定义并入本次中文预览包，避免启动器字体注册表冲突导致闪退（例如 Theatrum Orbis Terrarum 的提示框字体）。Theatrum Orbis Terrarum 的 Foglighten 提示框改用中文 16 号字体，保留原有配色。其他自定义字体仍可能需要单独适配。
 
 详见[测试记录](docs/feasibility-report.md)。开发者可安装 CMake 后运行：
 
@@ -63,3 +63,7 @@ bash scripts/check-macos-offline.sh "$HOME/Documents/Paradox Interactive/Crusade
 ## 来源与许可
 
 基于 [CK2dll](https://github.com/matanki-saito/CK2dll) 的独立 macOS 适配，保留上游 Windows 源码及 [MIT 许可](LICENSE)。上游 Windows DLL 与本工具的运行方式不同。第三方游戏和 MOD 资源的权利归各自作者所有。
+
+### 工坊运行版（内部测试）
+
+预转换双包、精简版构建与验证步骤见 [工坊说明](docs/WORKSHOP.md)。尚未发布，不影响上述旧版流程。

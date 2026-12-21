@@ -260,3 +260,10 @@ paket-files/
 __pycache__/
 *.pyc
 .vscode/settings.json
+
+# Private Workshop review data
+/.workshop-review/
+.workshop-build-*/
+
+# Local release archives and private MOD staging
+/dist/v*/

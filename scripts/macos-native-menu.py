@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import runpy
+from functools import lru_cache
 import struct
 import subprocess
 import sys
@@ -37,7 +38,13 @@ CONTROLS = {
     'FE_LOAD_GAME': 'load_game_button',
 }
 ALPHABET = b'QZXVABCDEFGHIJKLMNOPRSTUWYabcdefghijklmnopqrstuvwxyz'
-decode_word = runpy.run_path(str(Path(__file__).with_name('macos-mod-audit.py')))['decode_word']
+@lru_cache(maxsize=1)
+def _decoder():
+    return runpy.run_path(str(Path(__file__).with_name('macos-mod-audit.py')))['decode_word']
+
+
+def decode_word(*args):
+    return _decoder()(*args)
 
 
 def mod_labels():
@@ -326,10 +333,12 @@ def clear_stale_previews(profile):
         path.write_bytes(cleaned)
 
 
-def main(run, mod=False, event=False, full=False, chinese=False, no_sup=False, launcher=False, extra_mods=()):
+def main(run, mod=False, event=False, full=False, chinese=False, no_sup=False, launcher=False, extra_mods=(), workshop=None):
     full = full or chinese
     mod = mod or full
     archive = USER / 'mod/ck2_chinese.zip'
+    if workshop:
+        archive = workshop / "ck2zh_mac_core.zip"
     if chinese:
         if not archive.is_file():
             sys.exit(f'未找到中文主包：{archive}。请确认 Steam 已下载汉化 MOD，不要解压。')
@@ -338,7 +347,7 @@ def main(run, mod=False, event=False, full=False, chinese=False, no_sup=False, l
         if run and not (USER / 'settings.txt').is_file():
             sys.exit('请先用 Steam 启动一次原版 CK2，选择英语并退出。')
     original = digest(archive) if full else None
-    supplement = archive.with_name('ck2_chinese_sup.zip')
+    supplement = archive.with_name('ck2zh_mac_supplement.zip' if workshop else 'ck2_chinese_sup.zip')
     sup_before = digest(supplement) if chinese and not no_sup and supplement.is_file() else None
     env = None
     originals = [BIN, GUI, FONTS, CONTENT, SETTINGS]
@@ -367,19 +376,28 @@ def main(run, mod=False, event=False, full=False, chinese=False, no_sup=False, l
         args = [str(root / BIN)]
         if mod:
             profile = USER if run else Path(temp)
-            if full:
+            if workshop:
+                from ck2_workshop import stage
+                native = Path(__file__).resolve().parents[1]/'native'
+                if not native.is_dir():
+                    from ck2_chinese import build_native
+                    native = Path(temp)/'native'
+                    native.mkdir()
+                    build_native(native)
+                descriptor,env = stage(profile,archive,supplement if sup_before else None,stack,native,launcher or bool(extra_mods))
+            elif full:
                 from ck2_full_mod import stage_full
                 bank = Path(temp)/'bank'
                 descriptor = stage_full(archive, profile, bank, stack)
                 folder = (profile / descriptor).with_suffix('')
-            if chinese:
+            if chinese and not workshop:
                 from ck2_chinese import prepare_chinese
                 from ck2_names import load_names
                 scripts = load_names(supplement,GAME) if sup_before else {}
                 if not scripts:
                     print('Chinese supplement disabled or absent; base package only',flush=True)
                 env = prepare_chinese(folder,bank,decode_word,(GAME/'interface/hints.gui').read_bytes(),scripts)
-            elif full:
+            elif full and not workshop:
                 for path in (GUI, SETTINGS):
                     with (folder / path).open('xb') as out:
                         out.write((GAME / path).read_bytes())
@@ -409,7 +427,7 @@ def main(run, mod=False, event=False, full=False, chinese=False, no_sup=False, l
                     raise RuntimeError('DLC layout preflight missing')
                 print(layout[0].decode(),flush=True)
                 print('Full bank preflight passed',flush=True)
-            else:
+            elif not workshop:
                 descriptor = stage_mod(profile, stack, event=event)
             if chinese and not launcher:
                 args.append('-skiplauncher')
@@ -484,7 +502,15 @@ if __name__ == '__main__':
     parser.add_argument('--game',action='store_true')
     parser.add_argument('--launcher',action='store_true',help='open the CK2 launcher so other MODs can be selected')
     parser.add_argument('--with-mod',action='append',default=[],metavar='PATH',help='also load this MOD path with --chinese --game (repeatable)')
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument('--workshop',action='store_true',help='use preconverted local Workshop ZIPs')
+    source.add_argument('--review',action='store_true',help='use private review ZIPs in the source tree')
     opts = parser.parse_args()
+    workshop = None
+    if opts.workshop or opts.review:
+        opts.chinese = True
+        workshop = USER/'mod' if opts.workshop else Path(__file__).resolve().parents[1]/'.workshop-review'
+
     if opts.full and (opts.mod or opts.event):
         parser.error('--full is separate from UI and event previews')
     if opts.chinese and (opts.full or opts.mod or opts.event):
@@ -497,4 +523,4 @@ if __name__ == '__main__':
         parser.error('--with-mod requires --chinese --game')
     if opts.with_mod and opts.launcher:
         parser.error('--with-mod cannot be combined with --launcher')
-    sys.exit(main(opts.game,opts.mod or opts.event,opts.event,opts.full,opts.chinese,opts.no_sup,opts.launcher,opts.with_mod))
+    sys.exit(main(opts.game,opts.mod or opts.event,opts.event,opts.full,opts.chinese,opts.no_sup,opts.launcher,opts.with_mod,workshop))

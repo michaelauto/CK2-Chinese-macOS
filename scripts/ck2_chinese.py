@@ -4,7 +4,7 @@ import struct
 import shutil
 import sys
 import subprocess
-import zipfile
+from ck2_registry import pack_map_font, prepare_map_font, adapt_viet_rules, USER_MODS, merge_external_fonts, named_blocks, append_blocks
 from pathlib import Path
 from collections import Counter
 
@@ -25,100 +25,6 @@ CHINESE_FONTS = {b'zh-hans-'+name.encode() for name in FACES}
 # History names such as Æthelstan arrive as native single bytes, not CSV tokens.
 # Latin-1 letters in this range have identical byte values in Windows-1252.
 NAME_LETTERS = {i for i in range(192,256) if chr(i).isalpha()}
-USER_MODS = Path.home() / 'Documents/Paradox Interactive/Crusader Kings II/mod'
-
-
-def matching_brace(data, start):
-    depth = 0
-    for i in range(start, len(data)):
-        if data[i] == 0x7b:
-            depth += 1
-        elif data[i] == 0x7d:
-            depth -= 1
-            if depth == 0:
-                return i + 1
-    raise ValueError('unbalanced font registry')
-
-
-def named_blocks(data, keyword):
-    blocks = []
-    for m in re.finditer(rb'\b' + keyword + rb'\s*=\s*\{', data):
-        end = matching_brace(data, m.end() - 1)
-        block = data[m.start():end]
-        name = re.search(rb'(?m)^\s*name\s*=\s*"([^"]+)"', block)
-        if name:
-            blocks.append((name[1], block))
-    return blocks
-
-
-def append_blocks(data, section, blocks):
-    for name, block in blocks:
-        m = re.search(rb'\b' + section + rb'\s*=\s*\{', data)
-        if not m:
-            raise ValueError('missing registry section: ' + section.decode(errors='replace'))
-        end = matching_brace(data, m.end() - 1)
-        data = data[:end-1] + b'\r\n\t' + block.strip() + b'\r\n' + data[end-1:]
-    return data
-
-
-def merge_external_fonts(root, mods_dir=USER_MODS):
-    """Other mods replace interface/fonts.gfx wholesale, so whichever registry
-    wins loses the other mods' fonts; CK2 segfaults in CTextBoxType when a GUI
-    references a font that is not defined. Union every other mod's font and
-    sprite definitions (and their font files) into the preview registry."""
-    registry = root / 'interface/fonts.gfx'
-    data = registry.read_bytes()
-    names = {name for name, _ in named_blocks(data, b'bitmapfont')}
-    sprite_names = {name for name, _ in named_blocks(data, b'spriteType')}
-    fonts, sprites = [], []
-    copied = 0
-    if mods_dir.is_dir():
-        descriptors = sorted(set(mods_dir.glob('*.mod')) | set(mods_dir.glob('*.mod.mod')))
-        for descriptor in descriptors:
-            if descriptor.name.startswith(('ck2_zh_preview_', 'ck2_chinese', 'ck2_chinese_sup')):
-                continue
-            text = descriptor.read_bytes()
-            target = re.search(rb'(?m)^\s*(?:path|archive)\s*=\s*"([^"]+)"', text)
-            if not target:
-                continue
-            # Descriptor paths are relative to the CK2 documents folder.
-            source = (mods_dir.parent / target[1].decode(errors='replace').replace('\\', '/'))
-            if not source.exists():
-                continue
-            if zipfile.is_zipfile(source):
-                with zipfile.ZipFile(source) as z:
-                    entries = set(z.namelist())
-                    src = z.read('interface/fonts.gfx') if 'interface/fonts.gfx' in entries else None
-                    assets = [n for n in entries if n.startswith('gfx/fonts/') and not n.endswith('/')]
-                    payload = {n.split('/')[-1]: z.read(n) for n in assets}
-            elif source.is_dir() and (source/'interface/fonts.gfx').is_file():
-                src = (source/'interface/fonts.gfx').read_bytes()
-                assets = [p for p in (source/'gfx/fonts').glob('*') if p.is_file()]
-                payload = {p.name: p.read_bytes() for p in assets}
-            else:
-                continue
-            if src is None:
-                continue
-            for name, block in named_blocks(src, b'bitmapfont'):
-                if name not in names:
-                    names.add(name)
-                    fonts.append((name, block))
-            for name, block in named_blocks(src, b'spriteType'):
-                if name not in sprite_names:
-                    sprite_names.add(name)
-                    sprites.append((name, block))
-            dest_dir = root / 'gfx/fonts'
-            for name, raw in payload.items():
-                dest = dest_dir / name
-                if not dest.exists():
-                    dest.write_bytes(raw)
-                    copied += 1
-    data = append_blocks(data, b'bitmapfonts', fonts)
-    data = append_blocks(data, b'spriteTypes', sprites)
-    registry.write_bytes(data)
-    if fonts or sprites:
-        print(f'External font registries merged: {len(fonts)} fonts, {len(sprites)} sprites, {copied} files', flush=True)
-    return len(fonts), len(sprites), copied
 
 
 def bind_font_files(data):
@@ -283,7 +189,7 @@ def supplement(bank, folder, name, ids):
     return len(rows)-len(native), len(native)
 
 
-def adapt(root, bank, decode, hints, scripts=None):
+def adapt(root, bank, decode, hints, scripts=None, *, external_fonts=True):
     scripts = scripts or {}
     files = sorted((root/'localisation').glob('*.csv'))
     usage = Counter()
@@ -336,7 +242,9 @@ def adapt(root, bank, decode, hints, scripts=None):
             raise ValueError('unexpected font bindings: '+name)
         if replaced:
             registry.write_bytes(data)
-    merge_external_fonts(root)
+    if external_fonts:
+        merge_external_fonts(root)
+        adapt_viet_rules(root,bank)
     print(f'Chinese: {len(files)} CSV round-trips, {len(ids)} IDs, {sum(usage.values())} tokens, '
           f'{len(FACES)} fonts, 20 base and 35 scaled font bindings fixed',flush=True)
 
@@ -364,6 +272,8 @@ def prepare_chinese(root, bank, decode, hints, scripts=None):
     import os
 
     adapt(root,bank,decode,hints,scripts)
+    pack_map_font(bank,root/'gfx/fonts',bank/'check-arm64')
+    prepare_map_font(root)
     library = bank/'chinese.dylib'
     for arch in ('arm64','x86_64'):
         subprocess.run([bank/('check-'+arch),bank,root/'gfx/fonts'],check=True)

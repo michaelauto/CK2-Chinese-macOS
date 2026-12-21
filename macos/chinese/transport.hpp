@@ -102,11 +102,13 @@ inline bool marker(const Fonts& fonts,const Vertex* v,Marker& m) {
 
 // Reconstruct local horizontal/vertical axes from the original quad, so this
 // also works with tilted, scaled and rotated text. Keep the native tint and depth.
-inline void place(Vertex* v,const Marker& m,const Face& face,Rect r) {
+inline void place(Vertex* v,const Marker& m,const Face& face,Rect r,float scale=1.f) {
     const auto tl=v[m.at[0]], tr=v[m.at[1]], bl=v[m.at[2]];
     for (int j=0;j<6;++j) {
         int x=(m.corner[j]&1)?r.w:0, y=(m.corner[j]&2)?r.h:0;
-        float a=float(x+r.dx)/8, b=float(y+r.dy)/8;
+        // Shrink around the glyph centre in map space, not in texture space.
+        float a=(x+r.dx+(r.w*.5f-x)*(1-scale))/8;
+        float b=(y+r.dy+(r.h*.5f-y)*(1-scale))/8;
         auto point=[&](float o,float h,float d){return o+(h-o)*a+(d-o)*b;};
         v[j].x=point(tl.x,tr.x,bl.x);
         v[j].y=point(tl.y,tr.y,bl.y);
@@ -120,6 +122,8 @@ struct Stream {
     unsigned pending=0, index=0, family=0;
     bool beforeSpace=false;
     Vertex origin{};
+    Vertex mapHead[6]{};
+    Marker mapMarker{};
     std::vector<unsigned char> copy;
     unsigned hits=0, fragments=0;
     // The game may split a token between two GPU submissions. Only continue
@@ -152,14 +156,22 @@ struct Stream {
             auto& f=fonts[m.face];
             auto& tl=v[m.at[0]];
             bool draw=false;
+            // Realm labels can space and rotate each byte independently.
+            // Keep the advancing head's basis for a contiguous map token.
+            const bool realm=stride==20 && (m.face==5 || m.face==3);
+
             if (m.digit<13 || m.digit>=32) {
                 pending=1;
                 beforeSpace=m.digit==33;
                 index=beforeSpace ? 0 : (m.digit==32 ? 12 : m.digit-1);
                 family=m.face;
                 origin=tl;
-            } else if (pending && family==m.face && near(origin.x,tl.x) &&
-                       near(origin.y,tl.y) && near(origin.z,tl.z)) {
+                if (realm) {
+                    std::copy_n(v,6,mapHead);
+                    mapMarker=m;
+                }
+            } else if (pending && family==m.face && ((realm && pos>=pending*6*stride) || (near(origin.x,tl.x) &&
+                       near(origin.y,tl.y) && near(origin.z,tl.z)))) {
                 index=index*19+m.digit-13;
                 if (++pending==(beforeSpace ? 4u : 3u)) {
                     draw=index<f.glyphs.size();
@@ -169,7 +181,10 @@ struct Stream {
             if (draw) {
                 auto glyph=f.glyphs[index];
                 if (beforeSpace) glyph.dx+=f.space;
-                place(v,m,f,glyph);
+                if (realm) {
+                    std::copy_n(mapHead,6,v);
+                    place(v,mapMarker,f,glyph,m.face==5 ? .75f : 1.f);
+                } else place(v,m,f,glyph);
                 ++hits;
             } else {
                 // Degenerate prefix or clipped sequence: never sample marker pixels.

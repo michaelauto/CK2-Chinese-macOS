@@ -10,6 +10,6 @@ python3 -m PyInstaller --onedir --name CK2Chinese --log-level WARN \
 out="$build/CK2Chinese"
 mkdir "$out/native"
 PYTHONPATH=scripts python3 -B -c 'from pathlib import Path; from ck2_chinese import build_native; import sys; build_native(Path(sys.argv[1]))' "$out/native"
-cp LICENSE README.md launcher.command "$out/"
+cp LICENSE README.md RELEASE_NOTES.md launcher.command "$out/"
 ditto -c -k --keepParent "$out" "$build/CK2-Chinese-macOS-arm64.zip"
 echo "$build/CK2-Chinese-macOS-arm64.zip"

@@ -10,6 +10,7 @@ python3 -B scripts/test_ck2_static_ui.py
 python3 -B scripts/test_ck2_event_ui.py
 python3 -B scripts/test_ck2_tooltips.py
 python3 -B scripts/test_ck2_chinese.py
+python3 -B scripts/test_ck2_workshop.py
 cmake -S macos/audit -B "$build" -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_OSX_ARCHITECTURES='arm64;x86_64'
 cmake --build "$build"

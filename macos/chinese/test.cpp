@@ -1,3 +1,4 @@
+#include "map_atlas.hpp"
 #include "transport.hpp"
 #include "../audit/atlas.hpp"
 #include <iostream>
@@ -6,6 +7,7 @@ using namespace ck2zh;
 #define CHECK(x) do { if (!(x)) throw std::runtime_error(#x); } while (false)
 
 int main(int argc,char** argv) try {
+    if (argc==4 && std::string(argv[1])=="--pack-map") { pack_map(argv[2],argv[3]); return 0; }
     CHECK(argc==3);
     auto fonts=load(argv[1]);
     unsigned f=0, cases=0;
@@ -68,15 +70,36 @@ int main(int argc,char** argv) try {
                     for (int j=6;j<n;++j) input[j].x-=30;
                 }
                 for (auto stride:{24u,20u}) {
+                    auto target=expected;
+                    if (stride==20 && f==6) {
+                        auto r=face.glyphs[i];
+                        for (auto& point:target) {
+                            point.x=.75f*point.x+.25f*(30+r.dx+.5f*r.w);
+                            point.y=.75f*point.y+.25f*(100-r.dy-.5f*r.h);
+                        }
+                    }
                     unsigned char buf[24*24]{};
                     for (int j=0;j<n;++j) std::memcpy(buf+j*stride,input+j,stride);
+                    if (stride==20 && (f==6 || f==4) && !soft) {
+                        auto spaced=input[6];
+                        for (int j=6;j<n;++j) {
+                            spaced=input[j];
+                            spaced.x+=3*(j/6);
+                            spaced.y+=j/6;
+                            std::memcpy(buf+j*stride,&spaced,stride);
+                        }
+                        CHECK(stream.convert(fonts,buf,n*stride,stride) && stream.hits==1);
+                        for (int j=0;j<6;++j)
+                            CHECK(!std::memcmp(stream.copy.data()+(n-6+j)*stride,&target[j],stride));
+                        for (int j=6;j<n;++j) std::memcpy(buf+j*stride,input+j,stride);
+                    }
                     // Exercise each possible seam between native uploads.
                     auto cut=6*stride*(i%(n/6));
                     if (cut) CHECK(stream.convert(fonts,buf,cut,stride) && !stream.hits);
                     CHECK(stream.convert(fonts,buf+cut,n*stride-cut,stride) && stream.hits==1);
                     auto end=stream.copy.data()+stream.copy.size()-6*stride;
                     for (int j=0;j<6;++j)
-                        CHECK(!std::memcmp(end+j*stride,&expected[j],stride));
+                        CHECK(!std::memcmp(end+j*stride,&target[j],stride));
                     ++cases;
                 }
             }
