@@ -32,6 +32,6 @@ Apple Silicon、Rosetta、Python 3.9+、Steam 默认游戏目录。此精简版�
 ## 分包内容与来源
 
 - 运行补丁只包含启动脚本、运行组件、说明和许可，不包含译文或游戏数据。
-- 主包包含转换后的译文、字体、界面文件、图片及 contributors.txt。项目维护者提供的译文许可信息为 CC BY-NC-SA 4.0；公开分发前核对原作者、来源、许可范围及改动说明。此信息不代表字体和图片同样适用该许可。
+- 主包包含转换后的译文、字体、界面文件、图片及 contributors.txt。主包及补充包译文的来源与改动见 [MOD 署名](MOD-CREDITS.md)。项目维护者提供的两包译文许可信息为 CC BY-NC-SA 4.0；公开分发前核对原作者、来源、许可范围及改动说明。此信息不代表字体和图片同样适用该许可。
 - 补充包由 scripts/ck2_names.py 读取本机 CK2 文件并替换名称生成，包含 170 个完整脚本（如 history/characters、common/dynasties），并非仅含名称对照表。
 - 本地审核数据与分发归档不纳入源码提交。玩家安装说明见 WORKSHOP-INSTALL.txt。
